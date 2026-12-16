@@ -167,11 +167,27 @@ h2 {margin:0;font-size:21px}
 }
 
 #return {color:var(--peach);margin-left:auto;margin-right:16px}
-#return[hidden],body.imported .tips {display:none}
+#return[hidden],body.imported .tips,#sep[hidden],#progress[hidden] {display:none}
 #import {display:flex;gap:10px;align-items:center;border-top:1px solid var(--line);margin-top:18px}
 #import button {color:var(--peach)}
-#copyCode {width:100%;margin-top:10px;border:1px solid #474966}
+#copyCode,#copyRelay {width:100%;margin-top:10px;border:1px solid #474966}
+#copyCode:hover,#copyRelay:hover {background:#343750}
 #hint:empty {display:none}
+#batons {color:#d8d9ef;font-weight:500}
+#batons:hover {color:white}
+#batons[aria-pressed=true] {color:var(--peach)}
+#relay {width:auto;padding:0 12px;gap:6px;font-size:13px;margin-left:4px;color:#fff6ea}
+#relay svg {width:16px;height:16px}
+#relay[aria-pressed=true] {background:#ffb18b33;border-color:var(--peach);color:#ffe4d4}
+#progress {color:#fff6ea}
+@media(max-width:760px) {
+  #batons {font-size:13px;gap:5px}
+  #relay {padding:0 9px;font-size:12px;margin-left:2px}
+}
+@media(max-width:580px) {
+  #batons span {display:none}
+  #relay {padding:0 8px;min-height:32px;gap:4px}
+}
 @media(min-width:761px) and (max-width:1080px) {
   .track {padding-right:4px;gap:6px}
 }

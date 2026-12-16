@@ -9,7 +9,8 @@ function drawCoast(canvas) {
     ['#32316a','#835797','#ee8498','#ffab83','#ffd18c','#fff5b5','#d37292','#9d5a88','#624e83','#373965','#22294f','#111834','#ffae71','#ff805d'],
     ['#121a49','#263575','#405e9e','#5391ae','#6dcbd1','#d6f8ff','#5384b8','#435b99','#354580','#292f60','#1b234b','#0d1330','#85cddd','#ec88ad'],
     ['#30668f','#4aa6ba','#93d9ce','#ffdab2','#ffecba','#ffffdf','#f3c8b8','#93afbb','#57869a','#395472','#273a58','#141f39','#ffe8a4','#ee836e'],
-    ['#0b1120','#141d33','#1f2c45','#33445e','#55677f','#c3d2e2','#263450','#1c2840','#172038','#11192d','#0b1222','#050913','#ffcf73','#d65660']
+    ['#0b1120','#141d33','#1f2c45','#33445e','#55677f','#c3d2e2','#263450','#1c2840','#172038','#11192d','#0b1222','#050913','#ffcf73','#d65660'],
+    ['#09141e','#112432','#1d3b49','#3b626c','#7aa3a4','#e3f4ec','#355863','#24414e','#1b313f','#132431','#0c1824','#060d15','#ffd884','#df7666']
   ]
   const rect = (x, y, width, height, color) => {
     ctx.fillStyle = color
@@ -108,25 +109,40 @@ function drawCoast(canvas) {
   const waves = []
   const stars = []
   const drops = []
-  let p, base, rain, bolt, struck = -1, pending = false
-  function paint(channel) {
+  const mists = []
+  let p, base, rain, fog, bolt, struck = -1, pending = false, beaconAt = -9, beaconPending = false
+  function paint(channel, kind) {
     p = palettes[channel]
-    rain = channel === 3
+    const weatherMode = kind || (channel === 3 ? 'rain' : channel === 4 ? 'fog' : null)
+    rain = weatherMode === 'rain'
+    fog = weatherMode === 'fog'
     seed = 123
-    waves.length = stars.length = drops.length = 0
+    waves.length = stars.length = drops.length = mists.length = 0
+    struck = -1
+    beaconAt = -9
+    pending = beaconPending = false
     gradient(0, horizon, p.slice(0, 5))
     for (let i = 0; i < 105; i++) stars.push([random(w), random(55), random(8)])
     if (rain) stars.length = 0
-    for (const [x, y] of stars) rect(x, y, 1, 1, '#fff5eb77')
+    if (fog) {
+      // Keep only high stars above the low coastal sea mist.
+      for (let i = stars.length - 1; i >= 0; i--) if (stars[i][1] > 42) stars.splice(i, 1)
+    }
+    for (const [x, y] of stars) rect(x, y, 1, 1, fog ? '#e3f4ec88' : '#fff5eb77')
     // A veiled moon sits where the sun was, before the clouds roll over it.
-    const moonY = rain ? 38 : 66
-    const glow = ctx.createRadialGradient(sun, moonY, rain ? 6 : 14, sun, moonY, rain ? 46 : 70)
-    glow.addColorStop(0, p[4] + (rain ? '88' : 'ee'))
+    const moonY = rain ? 38 : fog ? 50 : 66
+    const glow = ctx.createRadialGradient(sun, moonY, rain ? 6 : fog ? 10 : 14, sun, moonY, rain ? 46 : fog ? 62 : 70)
+    glow.addColorStop(0, p[4] + (rain ? '88' : fog ? 'bb' : 'ee'))
     glow.addColorStop(1, p[4] + '00')
     if (rain) {
       rect(sun - 70, 0, 140, horizon, glow)
       disc(sun, moonY, 9, p[5])
       disc(sun + 4, moonY - 2, 8, p[4])
+    } else if (fog) {
+      rect(sun - 70, 0, 140, horizon, glow)
+      disc(sun, moonY, 13, p[5])
+      // Soft mist streaks crossing the lower face of the moon.
+      for (const [x, y, l] of [[292, 55, 34], [296, 59, 26]]) rect(x, y, l, 1, p[4])
     }
     for (const args of [[80,28,105,7],[170,43,67,4],[365,33,26,3],[468,29,98,13],[14,60,175,12],[138,63,93,7],[349,53,47,4],[497,52,68,6]]) {
       cloud(...args, p[6], p[3])
@@ -143,7 +159,7 @@ function drawCoast(canvas) {
         }
       }
       seed = kept
-    } else {
+    } else if (!fog) {
       rect(sun - 70, 0, 140, horizon, glow)
       disc(sun, 66, 22, p[5])
       for (const [x,y,l] of [[282,74,52],[286,78,48],[291,82,40]]) rect(x,y,l,1,p[4])
@@ -193,6 +209,15 @@ function drawCoast(canvas) {
       for (let i = 0; i < 170; i++) drops.push([random(w + 60), random(h), 60 + random(50), random(3) + 2, horizon - 20 + random(h - horizon + 16)])
       seed = kept
     }
+    if (fog) {
+      // Drifting low sea-mist layers generated from a side seed to leave the terrain intact.
+      const kept = seed
+      seed = 203
+      for (let i = 0; i < 24; i++) {
+        mists.push([random(w + 180), horizon - 14 + random(52), 70 + random(130), 2 + random(4), 3 + random(6), random(7)])
+      }
+      seed = kept
+    }
     animate(0, 0)
   }
 
@@ -209,28 +234,82 @@ function drawCoast(canvas) {
   }
 
   function weather(t) {
-    if (pending) {
-      pending = false
-      strike(t)
+    if (rain) {
+      if (pending) {
+        pending = false
+        strike(t)
+      }
+      const since = t - struck
+      if (struck >= 0 && since < .55) {
+        // Two quick pulses, the way a real flash flickers.
+        const pulse = since < .09 ? 1 : since > .16 && since < .26 ? .7 : .25
+        ctx.globalAlpha = .28 * pulse * (1 - since / .55)
+        rect(0, 0, w, h, p[5])
+        ctx.globalAlpha = pulse
+        for (const [x, y] of bolt) rect(x, y, 1, 2, '#f4f8ff')
+      }
+      ctx.globalAlpha = .45
+      // Each drop falls to its own depth, then leaves a brief splash there.
+      for (const [x0, y0, speed, length, land] of drops) {
+        const y = (y0 + t * speed) % (land + 18) - 10
+        const x = (x0 - y * .28 + w + 60) % (w + 60) - 30
+        if (y < land) rect(x, y, 1, length, '#a9bfdc')
+        else if (land > horizon) rect(x - 1, land + 2, 3, 1, '#c7d6ea')
+      }
+      ctx.globalAlpha = 1
+      return
     }
-    const since = t - struck
-    if (struck >= 0 && since < .55) {
-      // Two quick pulses, the way a real flash flickers.
-      const pulse = since < .09 ? 1 : since > .16 && since < .26 ? .7 : .25
-      ctx.globalAlpha = .28 * pulse * (1 - since / .55)
-      rect(0, 0, w, h, p[5])
-      ctx.globalAlpha = pulse
-      for (const [x, y] of bolt) rect(x, y, 1, 2, '#f4f8ff')
+    if (fog) {
+      if (beaconPending) {
+        beaconPending = false
+        beaconAt = t
+      }
+      // Occasional shooting star across the clear upper night sky.
+      const cycle = t % 13
+      if (t > 1 && cycle < .65) {
+        const sx = 118 + cycle * 115
+        const sy = 9 + cycle * 24
+        const fade = Math.sin(Math.PI * cycle / .65)
+        for (let i = 0; i < 6; i++) {
+          ctx.globalAlpha = fade * (1 - i / 6) * .85
+          rect(sx - i * 2, sy - i * .45, 2, 1, p[5])
+        }
+      }
+      // Layered sea mist breathing gently with the ocean tide.
+      const swell = .78 + .22 * Math.sin(t * .75)
+      for (const [x0, y, length, height, speed, phase] of mists) {
+        const x = (x0 + t * speed) % (w + length) - length
+        const alpha = (.11 + .07 * Math.sin(t * .45 + phase)) * swell
+        ctx.globalAlpha = alpha
+        rect(x, y, length, height, p[4])
+        ctx.globalAlpha = alpha * .65
+        rect(x + 12, y - 1, Math.max(12, length - 24), 1, p[5])
+      }
+      // Distant harbor buoy bobbing in the bay; glows brightly when the foghorn sounds.
+      const bx = 258
+      const by = 100 + Math.round(Math.sin(t * 1.4) * .8)
+      const since = t - beaconAt
+      const hornGlow = since >= 0 && since < 3.4 ? Math.sin(Math.PI * since / 3.4) : 0
+      const idleBlink = Math.sin(t * 2.1) > .55 ? .72 : .24
+      const lamp = Math.min(1, idleBlink + hornGlow * .85)
+      ctx.globalAlpha = 1
+      rect(bx - 1, by, 3, 2, p[11])
+      rect(bx, by - 3, 1, 3, p[10])
+      if (lamp > .3) {
+        const halo = ctx.createRadialGradient(bx, by - 3, 1, bx, by - 3, 6 + hornGlow * 12)
+        halo.addColorStop(0, hornGlow > .15 ? '#ffd884cc' : '#ff967688')
+        halo.addColorStop(1, '#ff967600')
+        ctx.globalAlpha = lamp
+        rect(bx - 18, by - 21, 37, 36, halo)
+        rect(bx, by - 3, 1, 1, '#fff3c4')
+        // Warm reflection dancing beneath the buoy.
+        for (let r = 1; r <= 3; r++) {
+          ctx.globalAlpha = lamp * (.55 - r * .13)
+          rect(bx - r, by + 2 + r * 2, r * 2 + 1, 1, p[12])
+        }
+      }
+      ctx.globalAlpha = 1
     }
-    ctx.globalAlpha = .45
-    // Each drop falls to its own depth, then leaves a brief splash there.
-    for (const [x0, y0, speed, length, land] of drops) {
-      const y = (y0 + t * speed) % (land + 18) - 10
-      const x = (x0 - y * .28 + w + 60) % (w + 60) - 30
-      if (y < land) rect(x, y, 1, length, '#a9bfdc')
-      else if (land > horizon) rect(x - 1, land + 2, 3, 1, '#c7d6ea')
-    }
-    ctx.globalAlpha = 1
   }
 
   function animate(t, energy) {
@@ -247,23 +326,26 @@ function drawCoast(canvas) {
         rect(x, y - 1, 1, 3, p[5])
       }
     }
-    const glow = ctx.createRadialGradient(449, 34, 1, 449, 34, 13 + energy * 6)
-    glow.addColorStop(0, '#fffacbaa')
+    const glow = ctx.createRadialGradient(449, 34, 1, 449, 34, (fog ? 18 : 13) + energy * 6)
+    glow.addColorStop(0, fog ? '#ffe89ecc' : '#fffacbaa')
     glow.addColorStop(1, '#ffba6000')
-    rect(428,14,42,40,glow)
-    // In the rain the beam is denser, lit up by every drop it crosses.
-    const beam = rain ? .5 : .35
+    rect(424,10,50,48,glow)
+    // In rain or sea fog the beam catches every droplet and hangs denser in the air.
+    const beam = fog ? .56 : rain ? .5 : .35
     for (let i = 0; i < 124; i++) {
-      const span = Math.floor(i * .08) + 2
+      const span = Math.floor(i * (fog ? .1 : .08)) + 2
       ctx.globalAlpha = (beam + energy * .2) * (1 - i / 124)
       rect(446 - i, 34 - span + Math.sin(t * .5) * i * .13, 1, 2 * span, p[5])
     }
     ctx.globalAlpha = 1
-    if (rain) weather(t)
+    if (rain || fog) weather(t)
   }
-  // Called when the radio schedules a lightning strike.
+  // Called when the radio schedules a lightning strike or foghorn.
   function flash() {
     if (rain) pending = true
   }
-  return { paint, animate, flash }
+  function beacon() {
+    if (fog) beaconPending = true
+  }
+  return { paint, animate, flash, beacon }
 }

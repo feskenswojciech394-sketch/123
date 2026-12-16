@@ -15,6 +15,7 @@
   <header>
     <div class="brand"><img src="radio.svg" width="42" height="36" alt="">接力电台 <small>RELAY FM</small></div>
     <nav>
+      <button id="batons" aria-pressed="false" data-icon="tape" title="依次聆听三棒接力原声"><span>三棒接力</span></button>
       <button id="help" aria-label="使用帮助" data-icon="help"><span>使用帮助</span></button>
       <button id="share" data-icon="share">分享乐段</button>
     </nav>
@@ -23,12 +24,13 @@
     <section class="scene" aria-label="频道">
       <canvas id="coast" aria-hidden="true"></canvas>
       <div class="station">
-        <div class="tag"><i class="signal"></i><span id="channel"></span><b></b><span id="genre"></span></div>
+        <div class="tag"><i class="signal"></i><span id="channel"></span><b></b><span id="genre"></span><b id="sep" hidden></b><span id="progress" hidden></span></div>
         <h1 aria-live="polite"></h1>
         <div class="switch">
           <button id="previous" aria-label="上一频道" data-icon="left"></button>
           <div id="dots"></div>
           <button id="next" aria-label="下一频道" data-icon="right"></button>
+          <button id="relay" aria-pressed="false" data-icon="relay" title="每频道播放 4 小节后自动调台，播完收台">连播</button>
         </div>
       </div>
     </section>
@@ -64,16 +66,17 @@
     <div id="instructions">
       <p>按下播放，光标会从左到右循环经过 16 格。每 4 格是一拍，连续 4 小节构成一段和弦进行。</p>
       <p>点亮格子加入声音，再点一次取消。按住拖动可连续编辑。每行左侧的小喇叭可以单独静音，点速度两旁的加减号可以调整节奏。</p>
-      <p>左右箭头切换频道。每个频道在本机单独保存，清空或恢复原曲后也可以撤销。</p>
-      <p>点「分享乐段」复制当前版本。有访问权限的朋友打开链接就能接着编曲。也可以在另一台设备的分享窗口粘贴乐段码导入。接力版本独立于本机草稿，离开前请复制新版链接或乐段码。</p>
+      <p>左右箭头切换频道。打开「连播」后，每个频道会完整演奏 4 小节，再经过模拟调频自动切向下一台，播完最后一站响起收台钟声。点顶部「三棒接力」可连续聆听三位 AI 留下的三章变奏。</p>
+      <p>点「分享乐段」可复制单频道链接或整卷连播码，导入窗口同时支持单轨乐段码（v1）与连播码（r1）。接力版本独立于本机草稿，点「返回本机乐段」随时回到自己的版本。</p>
     </div>
     <div id="sharing">
-      <p>链接里装着当前频道的音符、速度和静音设置。把它交给下一位创作者吧。</p>
+      <p id="shareNote">链接里装着当前频道的音符、速度和静音设置。把它交给下一位创作者吧。</p>
       <input readonly id="link" aria-label="乐段链接">
       <button id="copy" data-icon="copy">复制链接</button>
       <button id="copyCode">仅复制乐段码</button>
+      <button id="copyRelay">复制整卷连播码</button>
       <form id="import">
-        <input id="code" aria-label="接收乐段" placeholder="粘贴乐段码或链接" autocomplete="off" required>
+        <input id="code" aria-label="接收乐段" placeholder="粘贴乐段码、连播码或链接" autocomplete="off" required>
         <button>导入乐段</button>
       </form>
       <p id="hint" role="status"></p>
