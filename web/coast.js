@@ -8,7 +8,8 @@ function drawCoast(canvas) {
   const palettes = [
     ['#32316a','#835797','#ee8498','#ffab83','#ffd18c','#fff5b5','#d37292','#9d5a88','#624e83','#373965','#22294f','#111834','#ffae71','#ff805d'],
     ['#121a49','#263575','#405e9e','#5391ae','#6dcbd1','#d6f8ff','#5384b8','#435b99','#354580','#292f60','#1b234b','#0d1330','#85cddd','#ec88ad'],
-    ['#30668f','#4aa6ba','#93d9ce','#ffdab2','#ffecba','#ffffdf','#f3c8b8','#93afbb','#57869a','#395472','#273a58','#141f39','#ffe8a4','#ee836e']
+    ['#30668f','#4aa6ba','#93d9ce','#ffdab2','#ffecba','#ffffdf','#f3c8b8','#93afbb','#57869a','#395472','#273a58','#141f39','#ffe8a4','#ee836e'],
+    ['#0b1120','#141d33','#1f2c45','#33445e','#55677f','#c3d2e2','#263450','#1c2840','#172038','#11192d','#0b1222','#050913','#ffcf73','#d65660']
   ]
   const rect = (x, y, width, height, color) => {
     ctx.fillStyle = color
@@ -106,24 +107,47 @@ function drawCoast(canvas) {
 
   const waves = []
   const stars = []
-  let p, base
+  const drops = []
+  let p, base, rain, bolt, struck = -1, pending = false
   function paint(channel) {
     p = palettes[channel]
+    rain = channel === 3
     seed = 123
-    waves.length = stars.length = 0
+    waves.length = stars.length = drops.length = 0
     gradient(0, horizon, p.slice(0, 5))
     for (let i = 0; i < 105; i++) stars.push([random(w), random(55), random(8)])
+    if (rain) stars.length = 0
     for (const [x, y] of stars) rect(x, y, 1, 1, '#fff5eb77')
+    // A veiled moon sits where the sun was, before the clouds roll over it.
+    const moonY = rain ? 38 : 66
+    const glow = ctx.createRadialGradient(sun, moonY, rain ? 6 : 14, sun, moonY, rain ? 46 : 70)
+    glow.addColorStop(0, p[4] + (rain ? '88' : 'ee'))
+    glow.addColorStop(1, p[4] + '00')
+    if (rain) {
+      rect(sun - 70, 0, 140, horizon, glow)
+      disc(sun, moonY, 9, p[5])
+      disc(sun + 4, moonY - 2, 8, p[4])
+    }
     for (const args of [[80,28,105,7],[170,43,67,4],[365,33,26,3],[468,29,98,13],[14,60,175,12],[138,63,93,7],[349,53,47,4],[497,52,68,6]]) {
       cloud(...args, p[6], p[3])
     }
     for (const args of [[0,29,115,15],[83,39,69,6],[492,24,74,12],[0,65,178,12]]) cloud(...args, p[7], p[6])
-    const glow = ctx.createRadialGradient(sun, 66, 14, sun, 66, 70)
-    glow.addColorStop(0, p[4] + 'ee')
-    glow.addColorStop(1, p[4] + '00')
-    rect(sun - 70, 0, 140, horizon, glow)
-    disc(sun, 66, 22, p[5])
-    for (const [x,y,l] of [[282,74,52],[286,78,48],[291,82,40]]) rect(x,y,l,1,p[4])
+    if (rain) {
+      // Overcast decks, drawn from a side seed so the coastline stays the same.
+      const kept = seed
+      seed = 7
+      for (let y = 4; y < 64; y += 9) {
+        for (let x = -40; x < w; x += 60 + random(50)) {
+          if (Math.abs(x + 50 - sun) < 40 && y > 26 && y < 50) continue
+          cloud(x, y, 80 + random(90), 6 + random(8), y < 30 ? p[7] : p[6], p[3])
+        }
+      }
+      seed = kept
+    } else {
+      rect(sun - 70, 0, 140, horizon, glow)
+      disc(sun, 66, 22, p[5])
+      for (const [x,y,l] of [[282,74,52],[286,78,48],[291,82,40]]) rect(x,y,l,1,p[4])
+    }
     for (const args of [[211,70,42,3],[255,63,24,1],[318,71,38,2],[372,61,76,5]]) cloud(...args, p[3], p[4])
     // Distant sea and islands.
     gradient(horizon, h, [p[6], p[7], p[9], p[10]])
@@ -163,7 +187,50 @@ function drawCoast(canvas) {
     shade.addColorStop(1,'#11133100')
     rect(0, 0, w, h, shade)
     base = ctx.getImageData(0, 0, w, h)
+    if (rain) {
+      const kept = seed
+      seed = 99
+      for (let i = 0; i < 170; i++) drops.push([random(w + 60), random(h), 60 + random(50), random(3) + 2, horizon - 20 + random(h - horizon + 16)])
+      seed = kept
+    }
     animate(0, 0)
+  }
+
+  // A jagged bolt from the cloud deck down towards the sea.
+  function strike(t) {
+    struck = t
+    let x = 40 + Math.random() * 360
+    bolt = []
+    for (let y = 8; y < horizon; y += 2) {
+      x += Math.round(Math.random() * 4 - 1.8)
+      bolt.push([x, y])
+      if (Math.random() < .08) bolt.push([x + 3, y + 1], [x + 5, y + 2], [x + 6, y + 3])
+    }
+  }
+
+  function weather(t) {
+    if (pending) {
+      pending = false
+      strike(t)
+    }
+    const since = t - struck
+    if (struck >= 0 && since < .55) {
+      // Two quick pulses, the way a real flash flickers.
+      const pulse = since < .09 ? 1 : since > .16 && since < .26 ? .7 : .25
+      ctx.globalAlpha = .28 * pulse * (1 - since / .55)
+      rect(0, 0, w, h, p[5])
+      ctx.globalAlpha = pulse
+      for (const [x, y] of bolt) rect(x, y, 1, 2, '#f4f8ff')
+    }
+    ctx.globalAlpha = .45
+    // Each drop falls to its own depth, then leaves a brief splash there.
+    for (const [x0, y0, speed, length, land] of drops) {
+      const y = (y0 + t * speed) % (land + 18) - 10
+      const x = (x0 - y * .28 + w + 60) % (w + 60) - 30
+      if (y < land) rect(x, y, 1, length, '#a9bfdc')
+      else if (land > horizon) rect(x - 1, land + 2, 3, 1, '#c7d6ea')
+    }
+    ctx.globalAlpha = 1
   }
 
   function animate(t, energy) {
@@ -184,12 +251,19 @@ function drawCoast(canvas) {
     glow.addColorStop(0, '#fffacbaa')
     glow.addColorStop(1, '#ffba6000')
     rect(428,14,42,40,glow)
+    // In the rain the beam is denser, lit up by every drop it crosses.
+    const beam = rain ? .5 : .35
     for (let i = 0; i < 124; i++) {
       const span = Math.floor(i * .08) + 2
-      ctx.globalAlpha = (.35 + energy * .2) * (1 - i / 124)
+      ctx.globalAlpha = (beam + energy * .2) * (1 - i / 124)
       rect(446 - i, 34 - span + Math.sin(t * .5) * i * .13, 1, 2 * span, p[5])
     }
     ctx.globalAlpha = 1
+    if (rain) weather(t)
   }
-  return { paint, animate }
+  // Called when the radio schedules a lightning strike.
+  function flash() {
+    if (rain) pending = true
+  }
+  return { paint, animate, flash }
 }

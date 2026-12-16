@@ -197,6 +197,11 @@ function animate(ms) {
     highlight(index, true)
     if (song.rows.some((row, r) => row & bit(index % steps) && !(song.mute & (1 << r)))) energy = 1
   }
+  while (radio.storms.length && radio.storms[0] <= radio.ctx.currentTime) {
+    radio.storms.shift()
+    // Respect reduced motion: no flashes, the thunder still rolls.
+    if (!motion.matches) coast.flash()
+  }
   if (!motion.matches && ms - frame > 65) {
     coast.animate(ms / 1000, energy)
     frame = ms

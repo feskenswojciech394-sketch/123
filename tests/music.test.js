@@ -43,3 +43,21 @@ test('rejects bad channels, out-of-range settings, malformed and unsupported cod
     assert.equal(decodeSong(code), null)
   }
 })
+
+test('loops passed on by earlier batons still decode the same way', () => {
+  // The variation the first baton left in the README.
+  const first = decodeSong('v1-0-92-0-9242822082a4aaab08088220')
+  assert.equal(first.channel, 0)
+  assert.equal(first.bpm, 92)
+  assert.deepEqual(Array.from(first.rows), [0x9242, 0x8220, 0x82a4, 0xaaab, 0x0808, 0x8220])
+  assert.equal(encodeSong(first), 'v1-0-92-0-9242822082a4aaab08088220')
+})
+
+test('the rain channel is appended after the first three, keeping their numbers', () => {
+  assert.deepEqual(Array.from(stations.slice(0, 3), s => s.title), ['落日海岸', '极光来信', '薄荷清晨'])
+  const rain = stations.findIndex(s => s.weather === 'rain')
+  assert.equal(rain, 3)
+  assert.equal(stations[rain].title, '夜雨港口')
+  assert.equal(decodeSong('v1-3-74-0-922480208122222208088040').channel, 3)
+  for (const note of stations[rain].melody) assert.ok(note >= 60 && note <= 84)
+})

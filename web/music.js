@@ -17,6 +17,13 @@ const stations = [
     pattern: '914224248a90555508098228',
     chords: [[55,59,62,66], [52,55,59,62], [48,52,55,59], [50,54,57,60]],
     melody: [71,74,76,79,78,74,71,69,67,69,71,74,76,74,71,69]
+  },
+  // Second baton: the same coast after dark, in the rain. Am7, Fmaj7, Dm7, E7.
+  {
+    title: '夜雨港口', genre: 'RAIN JAZZ', bpm: 74, weather: 'rain',
+    pattern: '922480208122222208088040',
+    chords: [[57,60,64,67], [53,57,60,64], [50,53,57,60], [52,56,59,62]],
+    melody: [69,72,76,74,72,71,69,64,65,69,72,71,68,71,74,76]
   }
 ]
 
@@ -67,6 +74,8 @@ function improvise(song) {
 class Radio {
   constructor() {
     this.volume = 0.7
+    // Audio-clock times of lightning strikes, read by the coast animation.
+    this.storms = []
   }
 
   async wake() {
@@ -78,6 +87,12 @@ class Radio {
       this.noise = ctx.createBuffer(1, ctx.sampleRate / 4, ctx.sampleRate)
       const data = this.noise.getChannelData(0)
       for (let i = 0; i < data.length; i++) data[i] = Math.random() * 2 - 1
+      // Long enough that the looped rain never repeats audibly.
+      this.wash = ctx.createBuffer(2, ctx.sampleRate * 3, ctx.sampleRate)
+      for (let c = 0; c < 2; c++) {
+        const wet = this.wash.getChannelData(c)
+        for (let i = 0; i < wet.length; i++) wet[i] = Math.random() * 2 - 1
+      }
       this.resetBus()
     }
     if (this.ctx.state !== 'running') await this.ctx.resume()
@@ -147,9 +162,49 @@ class Radio {
     }
   }
 
+  // A looped hiss for the rain bed. It lives on the bus, so stop() fades it out.
+  rain(time) {
+    const source = this.ctx.createBufferSource()
+    source.buffer = this.wash
+    source.loop = true
+    const low = this.ctx.createBiquadFilter()
+    low.type = 'lowpass'
+    low.frequency.value = 5200
+    const high = this.ctx.createBiquadFilter()
+    high.type = 'highpass'
+    high.frequency.value = 650
+    const gain = this.ctx.createGain()
+    gain.gain.setValueAtTime(0, time)
+    gain.gain.linearRampToValueAtTime(.055, time + 2.5)
+    source.connect(low).connect(high).connect(gain).connect(this.bus)
+    source.start(time)
+    this.drizzle = source
+  }
+
+  // Drops on the tin roof of the keeper's cottage.
+  drip(time) {
+    const hz = 1400 + Math.random() * 2600
+    this.tone('sine', hz, time, .018 + Math.random() * .02, .05, .001, hz * .7)
+  }
+
+  // Thunder arrives after the flash, the way it does at sea.
+  thunder(flash) {
+    this.storms.push(flash)
+    const source = this.ctx.createBufferSource()
+    source.buffer = this.wash
+    source.loop = true
+    source.playbackRate.value = .35
+    const filter = this.ctx.createBiquadFilter()
+    filter.type = 'lowpass'
+    filter.frequency.value = 220
+    this.voice(source, flash + .6 + Math.random() * .8, .55, 3.2, .08, filter)
+  }
+
   start(song, startAt, tick) {
     let index = startAt
     let next = this.ctx.currentTime + .035
+    const rainy = stations[song.channel].weather === 'rain'
+    if (rainy) this.rain(next)
     const schedule = () => {
       const now = this.ctx.currentTime
       if (next < now) next = now + .01
@@ -160,6 +215,11 @@ class Radio {
             this.play(song, r, step, Math.floor(index / steps), next)
           }
         })
+        if (rainy) {
+          if (Math.random() < .45) this.drip(next + Math.random() * 15 / song.bpm)
+          // Roughly one storm every eight bars, never on the very first beat.
+          if (step === 0 && index > 0 && Math.random() < .13) this.thunder(next)
+        }
         tick(index, next)
         index++
         next += 15 / song.bpm
@@ -171,6 +231,11 @@ class Radio {
 
   stop() {
     clearInterval(this.timer)
+    this.storms = []
+    if (this.drizzle) {
+      this.drizzle.stop(this.ctx.currentTime + .2)
+      this.drizzle = null
+    }
     this.resetBus()
   }
 }
