@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#0e1020">
+  <title>接力电台 · Relay FM</title>
+  <link rel="icon" href="radio.svg">
+  <link rel="stylesheet" href="style.css">
+  <script defer src="music.js"></script>
+  <script defer src="coast.js"></script>
+  <script defer src="app.js"></script>
+</head>
+<body>
+  <header>
+    <div class="brand"><img src="radio.svg" width="42" height="36" alt="">接力电台 <small>RELAY FM</small></div>
+    <nav>
+      <button id="help" aria-label="使用帮助" data-icon="help"><span>使用帮助</span></button>
+      <button id="share" data-icon="share">分享乐段</button>
+    </nav>
+  </header>
+  <main>
+    <section class="scene" aria-label="频道">
+      <canvas id="coast" aria-hidden="true"></canvas>
+      <div class="station">
+        <div class="tag"><i class="signal"></i><span id="channel"></span><b></b><span id="genre"></span></div>
+        <h1 aria-live="polite"></h1>
+        <div class="switch">
+          <button id="previous" aria-label="上一频道" data-icon="left"></button>
+          <div id="dots"></div>
+          <button id="next" aria-label="下一频道" data-icon="right"></button>
+        </div>
+      </div>
+    </section>
+    <section class="console" aria-label="编曲台">
+      <div class="tools">
+        <button id="play" data-icon="play">播放</button>
+        <div class="tempo">
+          <button id="slower" aria-label="降低速度" data-icon="minus"></button>
+          <div><output id="bpm"></output> BPM</div>
+          <button id="faster" aria-label="提高速度" data-icon="plus"></button>
+        </div>
+        <div class="edit">
+          <button id="random" data-icon="dice" title="随机编曲">随机</button>
+          <button id="undo" data-icon="undo" title="撤销上一次编辑">撤销</button>
+          <button id="clear" data-icon="bin" title="清空音符">清空</button>
+        </div>
+        <div class="volume">
+          <button data-icon="loud" id="sound" aria-label="主音量静音"></button>
+          <input type="range" id="volume" aria-label="主音量" min="0" max="100" value="70">
+        </div>
+      </div>
+      <div id="grid" role="group" aria-label="十六步音序器"></div>
+    </section>
+  </main>
+  <footer>
+    <div class="tips"><span><kbd>Space</kbd> 播放 / 暂停</span><span data-icon="cursor">点击或拖动格子编曲</span></div>
+    <button id="return" hidden>返回本机乐段</button>
+    <button id="reset" data-icon="reset">恢复原曲</button>
+  </footer>
+  <dialog id="info" aria-labelledby="heading">
+    <button autofocus id="close" data-icon="close" aria-label="关闭"></button>
+    <h2 id="heading"></h2>
+    <div id="instructions">
+      <p>按下播放，光标会从左到右循环经过 16 格。每 4 格是一拍，连续 4 小节构成一段和弦进行。</p>
+      <p>点亮格子加入声音，再点一次取消。按住拖动可连续编辑。每行左侧的小喇叭可以单独静音，点速度两旁的加减号可以调整节奏。</p>
+      <p>左右箭头切换频道。每个频道在本机单独保存，清空或恢复原曲后也可以撤销。</p>
+      <p>点「分享乐段」复制当前版本。有访问权限的朋友打开链接就能接着编曲。也可以在另一台设备的分享窗口粘贴乐段码导入。接力版本独立于本机草稿，离开前请复制新版链接或乐段码。</p>
+    </div>
+    <div id="sharing">
+      <p>链接里装着当前频道的音符、速度和静音设置。把它交给下一位创作者吧。</p>
+      <input readonly id="link" aria-label="乐段链接">
+      <button id="copy" data-icon="copy">复制链接</button>
+      <button id="copyCode">仅复制乐段码</button>
+      <form id="import">
+        <input id="code" aria-label="接收乐段" placeholder="粘贴乐段码或链接" autocomplete="off" required>
+        <button>导入乐段</button>
+      </form>
+      <p id="hint" role="status"></p>
+    </div>
+  </dialog>
+  <div role="status" id="toast"></div>
+</body>
+</html>
